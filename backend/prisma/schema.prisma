@@ -1,0 +1,142 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  username            String    @id
+  email               String    @unique
+  password            String
+  displayName         String?
+  bio                 String?
+  location            String?
+  birthday            DateTime?
+  website             String?
+  profilePicture      String?
+  bannerPicture       String?
+  refreshToken        String?
+  emailVerified       Boolean   @default(false)
+  lastUsernameChange  DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  posts          Post[]
+  likes          Like[]
+  reposts        Repost[]
+  comments       Comment[]
+  followers      Follow[]  @relation("Following")
+  following      Follow[]  @relation("Followers")
+  notifications  Notification[] @relation("NotificationRecipient")
+  notificationsSent Notification[] @relation("NotificationSender")
+  conversationsAsUser1 Conversation[] @relation("ConversationUser1")
+  conversationsAsUser2 Conversation[] @relation("ConversationUser2")
+  messages       Message[]
+}
+
+model Post {
+  id          String    @id @default(uuid())
+  content     String
+  mediaPath   String?   // For images, videos, GIFs
+  mediaType   String?   // "image", "video", "gif"
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [username], onDelete: Cascade)
+  replyToId   String?
+  replyTo     Post?     @relation("PostReplies", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies     Post[]    @relation("PostReplies")
+  likes       Like[]
+  reposts     Repost[]
+  comments    Comment[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [username], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model Repost {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [username], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  mediaPath String?
+  mediaType String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [username], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Follow {
+  id          String   @id @default(uuid())
+  followerId  String
+  follower    User     @relation("Followers", fields: [followerId], references: [username], onDelete: Cascade)
+  followingId String
+  following   User     @relation("Following", fields: [followingId], references: [username], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  type        String   // "like", "repost", "comment", "follow", "reply", "message"
+  read        Boolean  @default(false)
+  recipientId String
+  recipient   User     @relation("NotificationRecipient", fields: [recipientId], references: [username], onDelete: Cascade)
+  senderId    String?
+  sender      User?    @relation("NotificationSender", fields: [senderId], references: [username], onDelete: Cascade)
+  postId      String?
+  message     String?
+  createdAt   DateTime @default(now())
+}
+
+model Conversation {
+  id           String    @id @default(uuid())
+  participant1 String
+  participant2 String
+  user1        User      @relation("ConversationUser1", fields: [participant1], references: [username], onDelete: Cascade)
+  user2        User      @relation("ConversationUser2", fields: [participant2], references: [username], onDelete: Cascade)
+  messages     Message[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([participant1, participant2])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  content        String
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [username], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  read           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+}
