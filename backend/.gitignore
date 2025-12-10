@@ -45,3 +45,7 @@ lerna-debug.log*
 # prisma
 prisma/*.db
 prisma/*.db-journal
+
+# uploads (keep .gitkeep)
+/uploads/*
+!/uploads/.gitkeep

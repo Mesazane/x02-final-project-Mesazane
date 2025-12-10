@@ -653,7 +653,7 @@ export default function MessagesPage() {
 
   return (
     <Layout>
-      <div className="d-flex" style={{ height: 'calc(100vh - 56px)' }}>
+      <div className="d-flex" style={{ height: 'calc(100vh - 200px)' }}>
         {/* Left Panel - Conversations List */}
         <div 
           className="bg-white border-end d-flex flex-column"
