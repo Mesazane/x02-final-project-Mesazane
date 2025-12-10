@@ -3,9 +3,19 @@ import { MailerService } from '@nestjs-modules/mailer';
 
 @Injectable()
 export class EmailService {
-  constructor(private mailerService: MailerService) {}
+  private isEmailConfigured: boolean;
+
+  constructor(private mailerService: MailerService) {
+    // Check if email credentials are configured
+    this.isEmailConfigured = !!(process.env.MAIL_USER && process.env.MAIL_PASSWORD);
+    if (!this.isEmailConfigured) {
+      console.log('Email service: SMTP credentials not configured, email notifications disabled');
+    }
+  }
 
   async sendWelcomeEmail(email: string, username: string) {
+    if (!this.isEmailConfigured) return;
+    
     try {
       await this.mailerService.sendMail({
         to: email,
@@ -28,6 +38,8 @@ export class EmailService {
     senderName: string,
     content?: string,
   ) {
+    if (!this.isEmailConfigured) return;
+
     const subjects: Record<string, string> = {
       like: `${senderName} liked your post`,
       repost: `${senderName} reposted your post`,

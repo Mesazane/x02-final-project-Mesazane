@@ -38,6 +38,22 @@ export class PostsService {
         },
       },
     },
+    quotedPost: {
+      select: {
+        id: true,
+        content: true,
+        mediaPath: true,
+        mediaType: true,
+        createdAt: true,
+        author: {
+          select: {
+            username: true,
+            displayName: true,
+            profilePicture: true,
+          },
+        },
+      },
+    },
     _count: {
       select: {
         replies: true,
@@ -49,7 +65,7 @@ export class PostsService {
   };
 
   async create(createPostDto: CreatePostDto, authorId: string) {
-    const { content, replyToId, mediaPath, mediaType } = createPostDto;
+    const { content, replyToId, quotedPostId, mediaPath, mediaType } = createPostDto;
 
     // If replying to a post, verify the parent post exists
     if (replyToId) {
@@ -62,11 +78,23 @@ export class PostsService {
       }
     }
 
+    // If quoting a post, verify it exists
+    if (quotedPostId) {
+      const quotedPost = await this.prisma.post.findUnique({
+        where: { id: quotedPostId },
+      });
+
+      if (!quotedPost) {
+        throw new NotFoundException('Quoted post not found');
+      }
+    }
+
     const post = await this.prisma.post.create({
       data: {
         content,
         authorId,
         replyToId,
+        quotedPostId,
         mediaPath,
         mediaType,
       },
@@ -86,6 +114,47 @@ export class PostsService {
           post.id,
           content,
         );
+      }
+    }
+
+    // Notify quoted post author about quote
+    if (quotedPostId) {
+      const quotedPost = await this.prisma.post.findUnique({
+        where: { id: quotedPostId },
+      });
+      if (quotedPost && quotedPost.authorId !== authorId) {
+        await this.notificationsService.createNotification(
+          'repost',
+          quotedPost.authorId,
+          authorId,
+          post.id,
+          `Quoted your post: "${content.substring(0, 50)}..."`,
+        );
+      }
+    }
+
+    // Notify users mentioned in the post content
+    const mentions = content.match(/@(\w+)/g);
+    if (mentions) {
+      const mentionedUsernames = [...new Set(mentions.map(m => m.substring(1)))];
+      for (const username of mentionedUsernames) {
+        // Don't notify yourself
+        if (username === authorId) continue;
+        
+        // Check if user exists
+        const mentionedUser = await this.prisma.user.findUnique({
+          where: { username },
+        });
+        
+        if (mentionedUser) {
+          await this.notificationsService.createNotification(
+            'mention',
+            username,
+            authorId,
+            post.id,
+            content.substring(0, 100),
+          );
+        }
       }
     }
 

@@ -99,6 +99,8 @@ export default function NotificationsPage() {
         return '↩️';
       case 'follow':
         return '👤';
+      case 'mention':
+        return '📢';
       default:
         return '🔔';
     }
@@ -117,6 +119,8 @@ export default function NotificationsPage() {
         return `${senderName} replied to your post`;
       case 'follow':
         return `${senderName} started following you`;
+      case 'mention':
+        return `${senderName} mentioned you in a post`;
       default:
         return notification.message || 'New notification';
     }

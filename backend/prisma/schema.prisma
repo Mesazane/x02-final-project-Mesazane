@@ -39,23 +39,28 @@ model User {
   conversationsAsUser1 Conversation[] @relation("ConversationUser1")
   conversationsAsUser2 Conversation[] @relation("ConversationUser2")
   messages       Message[]
+  messageReactions MessageReaction[]
 }
 
 model Post {
-  id          String    @id @default(uuid())
-  content     String
-  mediaPath   String?   // For images, videos, GIFs
-  mediaType   String?   // "image", "video", "gif"
-  authorId    String
-  author      User      @relation(fields: [authorId], references: [username], onDelete: Cascade)
-  replyToId   String?
-  replyTo     Post?     @relation("PostReplies", fields: [replyToId], references: [id], onDelete: Cascade)
-  replies     Post[]    @relation("PostReplies")
-  likes       Like[]
-  reposts     Repost[]
-  comments    Comment[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id            String    @id @default(uuid())
+  content       String
+  mediaPath     String?   // For images, videos, GIFs
+  mediaType     String?   // "image", "video", "gif"
+  authorId      String
+  author        User      @relation(fields: [authorId], references: [username], onDelete: Cascade)
+  replyToId     String?
+  replyTo       Post?     @relation("PostReplies", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies       Post[]    @relation("PostReplies")
+  quotedPostId  String?   // For quote reposts
+  quotedPost    Post?     @relation("QuotedPosts", fields: [quotedPostId], references: [id], onDelete: SetNull)
+  quotedBy      Post[]    @relation("QuotedPosts")
+  likes         Like[]
+  reposts       Repost[]
+  comments      Comment[]
+  notifications Notification[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 model Like {
@@ -113,6 +118,7 @@ model Notification {
   senderId    String?
   sender      User?    @relation("NotificationSender", fields: [senderId], references: [username], onDelete: Cascade)
   postId      String?
+  post        Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   message     String?
   createdAt   DateTime @default(now())
 }
@@ -133,10 +139,33 @@ model Conversation {
 model Message {
   id             String       @id @default(uuid())
   content        String
+  attachmentPath String?      // Path to uploaded file
+  attachmentName String?      // Original filename
+  attachmentType String?      // MIME type (image/png, application/pdf, etc.)
   senderId       String
   sender         User         @relation(fields: [senderId], references: [username], onDelete: Cascade)
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   read           Boolean      @default(false)
+  readAt         DateTime?    // When the message was read
+  isEdited       Boolean      @default(false)
+  editedAt       DateTime?    // When the message was last edited
+  isDeleted      Boolean      @default(false) // Soft delete - show "message was deleted"
+  replyToId      String?      // For replying to specific messages
+  replyTo        Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        Message[]    @relation("MessageReplies")
+  reactions      MessageReaction[]
   createdAt      DateTime     @default(now())
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid())
+  emoji     String   // The emoji used for reaction
+  userId    String
+  user      User     @relation(fields: [userId], references: [username], onDelete: Cascade)
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId, emoji]) // One user can react with each emoji once per message
 }

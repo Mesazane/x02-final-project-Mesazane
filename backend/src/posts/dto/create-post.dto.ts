@@ -11,6 +11,10 @@ export class CreatePostDto {
 
   @IsString()
   @IsOptional()
+  quotedPostId?: string;
+
+  @IsString()
+  @IsOptional()
   mediaPath?: string;
 
   @IsString()

@@ -30,8 +30,8 @@ interface Post {
     replies: number;
     comments: number;
   };
-  isLiked?: boolean;
-  isReposted?: boolean;
+  liked?: boolean;
+  reposted?: boolean;
 }
 
 interface UserSuggestion {
@@ -52,6 +52,18 @@ export default function PostDetailPage() {
   const [replyMediaPreview, setReplyMediaPreview] = useState<string | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const replyFileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Repost dropdown and quote modal state
+  const [showRepostDropdown, setShowRepostDropdown] = useState(false);
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteContent, setQuoteContent] = useState('');
+  const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
+  
+  // Quote media state
+  const [quoteMedia, setQuoteMedia] = useState<File | null>(null);
+  const [quoteMediaPreview, setQuoteMediaPreview] = useState<string | null>(null);
+  const [isUploadingQuoteMedia, setIsUploadingQuoteMedia] = useState(false);
+  const quoteFileInputRef = useRef<HTMLInputElement>(null);
   
   // Username tagging state
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -97,6 +109,20 @@ export default function PostDetailPage() {
   useEffect(() => {
     fetchPost();
   }, [fetchPost]);
+
+  // Click outside handler for repost dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (showRepostDropdown) {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.position-relative')) {
+          setShowRepostDropdown(false);
+        }
+      }
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [showRepostDropdown]);
 
   // Search users for mentions
   const searchUsers = async (query: string) => {
@@ -228,15 +254,15 @@ export default function PostDetailPage() {
   const handleLike = async () => {
     if (!user || !post) return;
     try {
-      const isLiked = post.isLiked;
-      const response = await fetch(`${API_URL}/posts/${post.id}/${isLiked ? 'unlike' : 'like'}`, {
+      const isLiked = post.liked;
+      const response = await fetch(`${API_URL}/posts/${post.id}/like`, {
         method: isLiked ? 'DELETE' : 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (response.ok) {
         setPost({
           ...post,
-          isLiked: !isLiked,
+          liked: !isLiked,
           _count: {
             ...post._count!,
             likes: (post._count?.likes || 0) + (isLiked ? -1 : 1),
@@ -250,16 +276,17 @@ export default function PostDetailPage() {
 
   const handleRepost = async () => {
     if (!user || !post) return;
+    setShowRepostDropdown(false);
     try {
-      const isReposted = post.isReposted;
-      const response = await fetch(`${API_URL}/posts/${post.id}/${isReposted ? 'unrepost' : 'repost'}`, {
+      const isReposted = post.reposted;
+      const response = await fetch(`${API_URL}/posts/${post.id}/repost`, {
         method: isReposted ? 'DELETE' : 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (response.ok) {
         setPost({
           ...post,
-          isReposted: !isReposted,
+          reposted: !isReposted,
           _count: {
             ...post._count!,
             reposts: (post._count?.reposts || 0) + (isReposted ? -1 : 1),
@@ -268,6 +295,92 @@ export default function PostDetailPage() {
       }
     } catch (err) {
       console.error('Failed to repost:', err);
+    }
+  };
+
+  const openQuoteModal = () => {
+    setShowRepostDropdown(false);
+    setQuoteContent('');
+    setQuoteMedia(null);
+    setQuoteMediaPreview(null);
+    setShowQuoteModal(true);
+  };
+
+  const handleQuoteMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setQuoteMedia(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setQuoteMediaPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeQuoteMedia = () => {
+    setQuoteMedia(null);
+    setQuoteMediaPreview(null);
+    if (quoteFileInputRef.current) {
+      quoteFileInputRef.current.value = '';
+    }
+  };
+
+  const handleQuoteRepost = async () => {
+    if (!user || !post || !quoteContent.trim()) return;
+    setIsSubmittingQuote(true);
+    try {
+      let mediaPath = undefined;
+      let mediaType = undefined;
+      
+      // Upload media if present
+      if (quoteMedia) {
+        setIsUploadingQuoteMedia(true);
+        const formData = new FormData();
+        formData.append('file', quoteMedia);
+        
+        const uploadResponse = await fetch(`${API_URL}/upload/media`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: formData,
+        });
+        
+        if (uploadResponse.ok) {
+          const uploadData = await uploadResponse.json();
+          mediaPath = uploadData.mediaPath;
+          mediaType = getMediaType(quoteMedia);
+        }
+        setIsUploadingQuoteMedia(false);
+      }
+      
+      const response = await fetch(`${API_URL}/posts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          content: quoteContent,
+          quotedPostId: post.id,
+          mediaPath,
+          mediaType,
+        }),
+      });
+      if (response.ok) {
+        setShowQuoteModal(false);
+        setQuoteContent('');
+        setQuoteMedia(null);
+        setQuoteMediaPreview(null);
+        // Refresh to show updated count
+        fetchPost();
+      }
+    } catch (err) {
+      console.error('Failed to quote repost:', err);
+    } finally {
+      setIsSubmittingQuote(false);
+      setIsUploadingQuoteMedia(false);
     }
   };
 
@@ -480,19 +593,40 @@ export default function PostDetailPage() {
             {/* Social Interaction Buttons */}
             <div className="d-flex gap-4 py-3 border-top border-bottom mb-3">
               <button
-                className={`btn btn-sm ${post.isLiked ? 'btn-danger' : 'btn-outline-danger'}`}
+                className={`btn btn-sm ${post.liked ? 'btn-danger' : 'btn-outline-danger'}`}
                 onClick={handleLike}
                 disabled={!user}
               >
                 ❤️ {post._count?.likes || 0}
               </button>
-              <button
-                className={`btn btn-sm ${post.isReposted ? 'btn-success' : 'btn-outline-success'}`}
-                onClick={handleRepost}
-                disabled={!user}
-              >
-                🔄 {post._count?.reposts || 0}
-              </button>
+              <div className="position-relative">
+                <button
+                  className={`btn btn-sm ${post.reposted ? 'btn-success' : 'btn-outline-success'}`}
+                  onClick={() => user && setShowRepostDropdown(!showRepostDropdown)}
+                  disabled={!user}
+                >
+                  🔄 {post._count?.reposts || 0}
+                </button>
+                {showRepostDropdown && (
+                  <div
+                    className="position-absolute bg-white border rounded shadow-sm"
+                    style={{ bottom: '100%', left: 0, minWidth: '150px', zIndex: 1000, marginBottom: '5px' }}
+                  >
+                    <button
+                      className="dropdown-item d-flex align-items-center gap-2 px-3 py-2"
+                      onClick={handleRepost}
+                    >
+                      🔄 {post.reposted ? 'Undo Repost' : 'Repost'}
+                    </button>
+                    <button
+                      className="dropdown-item d-flex align-items-center gap-2 px-3 py-2"
+                      onClick={openQuoteModal}
+                    >
+                      ✍️ Quote Repost
+                    </button>
+                  </div>
+                )}
+              </div>
               <span className="btn btn-sm btn-outline-primary" style={{ cursor: 'default' }}>
                 💬 {post.replies?.length || post._count?.replies || 0}
               </span>
@@ -722,6 +856,117 @@ export default function PostDetailPage() {
           </div>
         </div>
       </Layout>
+
+      {/* Quote Repost Modal */}
+      {showQuoteModal && post && (
+        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} onClick={() => setShowQuoteModal(false)}>
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">Quote Repost</h5>
+                <button type="button" className="btn-close" onClick={() => setShowQuoteModal(false)}></button>
+              </div>
+              <div className="modal-body">
+                <textarea
+                  className="form-control mb-3"
+                  rows={3}
+                  placeholder="Add your thoughts..."
+                  value={quoteContent}
+                  onChange={(e) => setQuoteContent(e.target.value)}
+                  autoFocus
+                />
+                
+                {/* Media Upload Section */}
+                <div className="mb-3">
+                  <input
+                    type="file"
+                    ref={quoteFileInputRef}
+                    className="d-none"
+                    accept="image/*,video/*,.gif"
+                    onChange={handleQuoteMediaChange}
+                  />
+                  {!quoteMediaPreview ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      onClick={() => quoteFileInputRef.current?.click()}
+                    >
+                      📷 Add Photo/Video
+                    </button>
+                  ) : (
+                    <div className="position-relative d-inline-block">
+                      {quoteMedia?.type.startsWith('video/') ? (
+                        <video
+                          src={quoteMediaPreview}
+                          className="img-fluid rounded"
+                          style={{ maxHeight: '150px' }}
+                          controls
+                        />
+                      ) : (
+                        <img
+                          src={quoteMediaPreview}
+                          alt="Preview"
+                          className="img-fluid rounded"
+                          style={{ maxHeight: '150px' }}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm position-absolute top-0 end-0 m-1"
+                        onClick={removeQuoteMedia}
+                        style={{ borderRadius: '50%', width: '24px', height: '24px', padding: 0 }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Quoted Post Preview */}
+                <div className="border rounded p-3 bg-light">
+                  <div className="d-flex align-items-center mb-2">
+                    {(post.author.avatarPath || post.author.profilePicture) ? (
+                      <img
+                        src={`${API_URL}/uploads/${post.author.avatarPath || post.author.profilePicture}`}
+                        alt={post.author.username}
+                        className="rounded-circle me-2"
+                        width={24}
+                        height={24}
+                        style={{ objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <div className="rounded-circle bg-primary d-flex align-items-center justify-content-center me-2"
+                           style={{ width: 24, height: 24 }}>
+                        <span className="text-white small">
+                          {(post.author.displayName || post.author.username).charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    <strong className="small">{post.author.displayName || post.author.username}</strong>
+                    <span className="text-muted small ms-1">@{post.author.username}</span>
+                  </div>
+                  <p className="small mb-0 text-truncate" style={{ maxHeight: '60px', overflow: 'hidden' }}>
+                    {post.content}
+                  </p>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowQuoteModal(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleQuoteRepost}
+                  disabled={!quoteContent.trim() || isSubmittingQuote || isUploadingQuoteMedia}
+                >
+                  {isUploadingQuoteMedia ? 'Uploading...' : isSubmittingQuote ? 'Posting...' : 'Post Quote'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -11,12 +11,14 @@ describe('App E2E Tests', () => {
   // Test user credentials
   const testUser = {
     username: 'testuser',
+    email: 'testuser@example.com',
     password: 'testpassword123',
     displayName: 'Test User',
   };
 
   const testUser2 = {
     username: 'testuser2',
+    email: 'testuser2@example.com',
     password: 'testpassword456',
     displayName: 'Test User 2',
   };

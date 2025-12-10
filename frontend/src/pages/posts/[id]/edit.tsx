@@ -10,6 +10,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 interface Post {
   id: string;
   content: string;
+  mediaPath?: string;
+  mediaType?: string;
   author: {
     username: string;
     displayName: string | null;
@@ -158,6 +160,32 @@ export default function EditPostPage() {
                       disabled={isSaving}
                     />
                   </div>
+
+                  {/* Media Preview (Read-only) */}
+                  {post.mediaPath && (
+                    <div className="mb-3">
+                      <label className="form-label text-muted">
+                        Attached Media (cannot be changed)
+                      </label>
+                      <div className="border rounded p-2 bg-light">
+                        {post.mediaType === 'video' ? (
+                          <video
+                            src={`${API_URL}/uploads/${post.mediaPath}`}
+                            className="img-fluid rounded"
+                            style={{ maxHeight: '300px', width: 'auto' }}
+                            controls
+                          />
+                        ) : (
+                          <img
+                            src={`${API_URL}/uploads/${post.mediaPath}`}
+                            alt="Post media"
+                            className="img-fluid rounded"
+                            style={{ maxHeight: '300px', width: 'auto' }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="d-flex gap-2">
                     <button
