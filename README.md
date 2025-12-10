@@ -418,7 +418,16 @@ model MessageReaction {
 
 The application features a Twitter/X-like interface with:
 - Home feed with posts
+  <img width="1633" height="1010" alt="image" src="https://github.com/user-attachments/assets/3dfa8f16-6338-4ef3-a445-f4ec43e8bd60" />
+
 - User profiles with followers/following
+  <img width="1633" height="1010" alt="image" src="https://github.com/user-attachments/assets/0c59d630-f351-4b6f-a1c3-bb63e11c3bd0" />
+
 - Direct messaging with reactions
+  <img width="1633" height="1010" alt="image" src="https://github.com/user-attachments/assets/b74de655-bdf4-4fb5-a71b-ebd523f77942" />
+
 - Real-time notifications
+  <img width="1633" height="1010" alt="image" src="https://github.com/user-attachments/assets/c2643b1e-56cb-4f47-95a7-1aa292e4ab80" />
+
 - Media upload support
+  <img width="1633" height="1010" alt="image" src="https://github.com/user-attachments/assets/aeefe953-fb7c-408d-878b-2ca1efd9d822" />
